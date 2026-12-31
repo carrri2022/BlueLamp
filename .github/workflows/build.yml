@@ -1,0 +1,48 @@
+name: Build Windows Executable
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Generate application icon
+        run: |
+          python -c "from PIL import Image, ImageDraw; img=Image.new('RGBA',(256,256),(0,0,0,0)); d=ImageDraw.Draw(img); d.ellipse((24,24,232,232),fill=(250,204,21,255),outline=(24,24,27,255),width=12); d.rectangle((104,184,152,232),fill=(63,63,70,255)); img.save('lamp.ico')"
+
+      - name: Build OIYNLamp.exe with PyInstaller
+        run: |
+          pyinstaller --noconsole --onefile --name "OIYNLamp" --icon="lamp.ico" --hidden-import="pystray._win32" --hidden-import="bleak.backends.winrt" oiyn_tray_app.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OIYNLamp-Windows
+          path: dist/OIYNLamp.exe
+
+      - name: Attach executable to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OIYNLamp.exe
